@@ -21,6 +21,11 @@ describe('PIM certification filters', () => {
     expect(await service.dualSearch('cleaner', 'cleaner', { nsfCategory: 'A1' })).toEqual([]);
     expect(await service.dualSearch('grease', 'grease', { alimentaire: true })).toHaveLength(1);
   });
+  test('an H1 registration by another registrar satisfies the food lubricant constraint', async () => {
+    jest.spyOn(service, 'searchChunks').mockResolvedValue([{ product_name: 'SIL 240 AL', product_family: 'Maintenance', chunk_text: '2probity H1', similarity: 0.8, metadata: { nsf_categories: [], food_grade: true, certifications: [{ issuer: '2probity', category: 'H1' }] } }]);
+    expect(await service.dualSearch('silicone', 'silicone', { alimentaire: true, nsfCategory: 'H1' })).toHaveLength(1);
+    expect(await service.dualSearch('cleaner', 'cleaner', { nsfCategory: 'A1' })).toEqual([]);
+  });
   test('an explicit absence of NSF certification overrides a generic food-grade flag', async () => {
     jest.spyOn(service, 'searchChunks').mockResolvedValue([{ product_name: 'OTHER CERTIFIER', product_family: 'Grease', chunk_text: 'H1 with another certifier', similarity: 0.8, metadata: { nsf_categories: [], food_grade: true } }]);
     expect(await service.dualSearch('grease', 'grease', { nsfCategory: 'H1' })).toEqual([]);

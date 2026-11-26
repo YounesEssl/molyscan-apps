@@ -54,7 +54,7 @@ describe('Expert decisions in assistant conversations', () => {
   });
   test('keeps a Molydal-only instruction for all other brand formulations', async () => {
     await service.generateStreamingResponse('Un remplacement chez AnotherBrand ?', []);
-    expect(mockGetModel.mock.calls[0][0].systemInstruction).toContain('Never recommend a competitor product');
+    expect(mockGetModel.mock.calls.map((call) => call[0].systemInstruction).find((text) => text.includes('Molydal AI assistant'))).toContain('Never recommend a competitor product');
   });
   test.each(['Quel équivalent pour ce mastic silicone ?', 'Une colle époxy équivalente ?', 'Quel produit le plus proche pour un silicone sealant ?'])('returns no range match for an explicitly excluded family: %s', async (question) => {
     const response = await service.generateResponse({ question, conversationHistory: [] });

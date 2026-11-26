@@ -90,8 +90,14 @@ function chunkMatchesFilters(
   }
   if (filters.alimentaire === true || filters.nsfCategory) {
     const required = filters.nsfCategory ?? 'H1';
-    const categories = Array.isArray(meta.nsf_categories) ? meta.nsf_categories : [];
-    if (Array.isArray(meta.nsf_categories)) {
+    // A food-contact category is the same regulatory claim whichever registrar
+    // issued it: Molydal registers some H1 lubricants with 2probity instead of
+    // NSF (SIL 240 AL), and those must still match an NSF H1 competitor.
+    const registered = Array.isArray(meta.certifications)
+      ? (meta.certifications as Array<{ category?: unknown }>).map((entry) => entry?.category)
+      : [];
+    const categories = [...(Array.isArray(meta.nsf_categories) ? meta.nsf_categories : []), ...registered];
+    if (Array.isArray(meta.nsf_categories) || Array.isArray(meta.certifications)) {
       if (!categories.includes(required)) return false;
     } else if (required !== 'H1' || (meta.alimentaire !== true && meta.food_grade !== true)) {
       return false;
