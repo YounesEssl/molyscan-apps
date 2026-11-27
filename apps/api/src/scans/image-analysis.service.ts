@@ -6,8 +6,8 @@ import { RagService } from '../chat/rag/rag.service';
 import { VectorStoreService, RetrievalFilters } from '../chat/rag/vector-store.service';
 import { StorageService } from '../storage/storage.service';
 import { ScanEmailNotificationService } from './scan-email-notification.service';
-import { loadPimAvailability } from '../pim/pim-availability';
-import { ADHESIVE_SEALANT_RULE, isAdhesiveOrSealant, outOfRangeMessage, scanLanguage } from '../common/utils/product-scope';
+import { loadFoodGrade, loadPimAvailability, normalizePimProductName } from '../pim/pim-availability';
+import { ADHESIVE_SEALANT_RULE, isAdhesiveOrSealant, outOfRangeMessage, requiresFoodGradeLubricant, scanLanguage } from '../common/utils/product-scope';
 import {
   normalizeProductText as normalize,
   equivalenceKey,
@@ -200,6 +200,17 @@ export class ImageAnalysisService {
       where: { competitorKey: equivalenceKey(identification.brand, identification.name) },
     });
     const availability = expertEquiv && !expertEquiv.noEquivalent ? await loadPimAvailability(this.prisma) : null;
+    // Expert mappings are keyed on brand+name, and one name can cover both a
+    // standard and a food-grade variant (Jelt HUILE SILICONE). H1 is
+    // non-negotiable: a non-food expert product never answers a food-grade
+    // lubricant, so let the certified catalogue search decide instead.
+    if (expertEquiv && availability && requiresFoodGradeLubricant(identification)) {
+      const name = availability.resolveActiveName(expertEquiv.molydalEquivalent) ?? expertEquiv.molydalEquivalent;
+      if ((await loadFoodGrade(this.prisma, [name])).get(normalizePimProductName(name)) === false) {
+        this.logger.log(`⚠️ Équivalence experte ignorée: ${name} n'est pas H1 alors que "${identification.name}" est alimentaire`);
+        expertEquiv = null;
+      }
+    }
     const unavailableExpert = availability?.isInactive(expertEquiv?.molydalEquivalent);
     if (expertEquiv && !unavailableExpert) {
       if (availability) {

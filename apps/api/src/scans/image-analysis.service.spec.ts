@@ -67,6 +67,25 @@ describe('Scan equivalence integrity', () => {
     prisma.expertEquivalence.findUnique.mockResolvedValue({ molydalEquivalent: 'SILICONES', confidence: 100, noEquivalent: false });
     expect((await service.analyzeImage('AA==', 'image/jpeg', 'user')).equivalents[0].name).toBe('SILICONES');
   });
+  test('a non-food expert mapping never answers a food-grade lubricant', async () => {
+    jest.spyOn(service as any, 'identifyProduct').mockResolvedValue({ ...identified, name: 'HUILE SILICONE', type: 'silicone oil aerosol', category: 'general_lubricant_spray', certifications: ['NSF_H1'], applicationContext: ['food_contact'] });
+    prisma.expertEquivalence.findUnique.mockResolvedValue({ molydalEquivalent: 'SILICONES', confidence: 100, noEquivalent: false });
+    prisma.pimProduct.findMany.mockImplementation(({ where }: any = {}) => Promise.resolve(where
+      ? [{ name: 'SILICONES', foodGrade: false }]
+      : [{ name: 'SILICONES', active: true, references: [] }]));
+    await service.analyzeImage('AA==', 'image/jpeg', 'user');
+    expect(vector.dualSearch).toHaveBeenCalled();
+    expect(prisma.scan.create.mock.calls[0][0].data.molydalEquivalent).not.toBe('SILICONES');
+  });
+  test('a food-grade expert mapping still answers a food-grade lubricant', async () => {
+    jest.spyOn(service as any, 'identifyProduct').mockResolvedValue({ ...identified, name: 'HUILE SILICONE 5057', certifications: ['NSF_H1'] });
+    prisma.expertEquivalence.findUnique.mockResolvedValue({ molydalEquivalent: 'SIL 240 AL', confidence: 100, noEquivalent: false });
+    prisma.pimProduct.findMany.mockImplementation(({ where }: any = {}) => Promise.resolve(where
+      ? [{ name: 'SIL 240 AL', foodGrade: true }]
+      : [{ name: 'SIL 240 AL', active: true, references: [] }]));
+    expect((await service.analyzeImage('AA==', 'image/jpeg', 'user')).equivalents[0].name).toBe('SIL 240 AL');
+    expect(vector.dualSearch).not.toHaveBeenCalled();
+  });
   test('blocks sealants in the selection function too, without asking the model for a closest match', async () => {
     const result = await (service as any).generateEquivalenceAnalysis({ ...identified, type: 'sealant' }, 'AGL 30 AL datasheet', ['AGL 30 AL']);
     expect(result.equivalents).toEqual([]);

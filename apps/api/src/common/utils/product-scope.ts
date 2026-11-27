@@ -34,3 +34,13 @@ export function isOutOfRangeMessage(text?: string | null): boolean {
 export const ADHESIVE_SEALANT_RULE = 'Adhesives, glues, threadlocking adhesives, sealants and mastics are outside the Molydal range. Never propose any Molydal equivalent, closest match or compatibility percentage for them. A silicone sealant is not silicone grease or silicone lubricant. This exclusion overrides old scan guesses and positive mappings for these families. Factual technical explanations or comparisons remain allowed, but never endorse a substitution.';
 
 export const MOLYDAL_RANGE_RULE = 'The Molydal range is not limited to lubricants: it also includes industrial degreasers and cleaners (the KL and KLW ranges, e.g. KL 111, KL 80 NF, KL 50 AL, KLW 10, STARNET+), electrical contact cleaners, leak detectors, welding anti-spatter and release agents. Degreasers and cleaners are IN the Molydal range: never say they are outside it, and look for their equivalent among these products like for any lubricant. "KL" designates these Molydal degreasers, not a competitor brand.';
+
+const CLEANING_CATEGORIES = new Set(['degreaser_cleaner', 'contact_cleaner_electrical', 'brake_parts_cleaner', 'leak_detector']);
+
+/** A food-grade lubricant can only be replaced by an H1 product (cleaners use A1/K1 instead). */
+export function requiresFoodGradeLubricant(product: {
+  category?: string | null; certifications?: string[] | null; applicationContext?: string[] | null;
+}): boolean {
+  if (CLEANING_CATEGORIES.has(product.category ?? '')) return false;
+  return Boolean(product.certifications?.includes('NSF_H1') || product.applicationContext?.includes('food_contact'));
+}

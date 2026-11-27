@@ -112,3 +112,10 @@ export async function loadPimAvailability(prisma?: Pick<PrismaService, 'pimProdu
 }
 
 export const ACTIVE_CATALOGUE_RULE = 'Only currently active Molydal products and commercial references from the supplied catalogue may be recommended. Historical suggestions and expert mappings to inactive products are withdrawn; this is not an expert decision that no equivalent exists. A product may remain active while a former reference or packaging is discontinued: use only references and packaging listed in its current catalogue datasheet. Search the current active catalogue for a suitable replacement, and do not invent one.';
+
+/** Catalogue food-grade flags of active products, keyed by normalized name; unknown names are absent. */
+export async function loadFoodGrade(prisma: Pick<PrismaService, 'pimProduct'> | undefined, names: string[]): Promise<Map<string, boolean>> {
+  if (!prisma || !names.length) return new Map();
+  const rows = await prisma.pimProduct.findMany({ where: { active: true, name: { in: names } }, select: { name: true, foodGrade: true } });
+  return new Map(rows.map((row) => [normalizePimProductName(row.name), row.foodGrade]));
+}

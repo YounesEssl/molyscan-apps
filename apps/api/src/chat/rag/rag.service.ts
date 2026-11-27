@@ -9,7 +9,7 @@ import {
   normalizeProductText,
 } from '../../common/utils/normalize';
 import type { AttachmentEntry } from '../attachment.store';
-import { ACTIVE_CATALOGUE_RULE, loadPimAvailability, normalizePimProductName, PimAvailability } from '../../pim/pim-availability';
+import { ACTIVE_CATALOGUE_RULE, loadFoodGrade, loadPimAvailability, normalizePimProductName, PimAvailability } from '../../pim/pim-availability';
 import { requestsCompetitorRecommendation, molydalOnlyResponse } from './recommendation-policy';
 import { comparisonInstruction, comparisonLanguageInstruction, isTechnicalComparison, selectComparisonProducts, verifiedSearchCitations, verifiedSearchEvidence } from './comparison-policy';
 import { ADHESIVE_SEALANT_RULE, MOLYDAL_RANGE_RULE, isAdhesiveOrSealant, isOutOfRangeMessage, outOfRangeMessage } from '../../common/utils/product-scope';
@@ -134,6 +134,28 @@ export class RagService {
     this.gemini = new GoogleGenerativeAI(
       this.configService.getOrThrow<string>('GEMINI_API_KEY'),
     );
+  }
+
+  /**
+   * The scan sets aside a non-food expert mapping for a food-grade lubricant
+   * and stores the certified product instead. The follow-up chat must not
+   * revive that mapping through the same brand+name key.
+   */
+  private async withoutFoodGradeConflict(
+    expert: ExpertEquivalence | null,
+    scanResult: string | null | undefined,
+    availability: PimAvailability,
+  ): Promise<ExpertEquivalence | null> {
+    if (!expert || expert.noEquivalent || !scanResult) return expert;
+    const expertName = availability.resolveActiveName(expert.molydalEquivalent) ?? expert.molydalEquivalent;
+    const scanName = availability.resolveActiveName(scanResult) ?? scanResult;
+    if (normalizePimProductName(expertName) === normalizePimProductName(scanName)) return expert;
+    const foodGrade = await loadFoodGrade(this.prisma, [expertName, scanName]);
+    if (foodGrade.get(normalizePimProductName(scanName)) === true && foodGrade.get(normalizePimProductName(expertName)) === false) {
+      this.logger.log(`Expert mapping ${expertName} set aside: the scan kept the food-grade ${scanName}`);
+      return null;
+    }
+    return expert;
   }
 
   /** Keep the last explicitly named product as the topic; never infer it from an AI answer. */
@@ -443,7 +465,9 @@ ${prompt}`,
     }
     const availability = await loadPimAvailability(this.prisma);
     const conversationHistory = availability.sanitizeHistory(input.conversationHistory);
-    const { expert, useScanContext } = await this.resolveExpertContext(input.question, conversationHistory, input.productContext?.scannedBrand, input.productContext?.scannedName, availability);
+    const resolved = await this.resolveExpertContext(input.question, conversationHistory, input.productContext?.scannedBrand, input.productContext?.scannedName, availability);
+    const { useScanContext } = resolved;
+    const expert = await this.withoutFoodGradeConflict(resolved.expert, useScanContext ? input.productContext?.molydalName : null, availability);
     const familyExclusion = this.excludedFamilyResponse(input.question, input.conversationHistory, useScanContext ? input.productContext : undefined);
     if (familyExclusion) return familyExclusion;
     const comparison = isTechnicalComparison(input.question);
@@ -559,7 +583,9 @@ ${prompt}`,
     const comparison = isTechnicalComparison(question);
     const originalHistory = conversationHistory;
     conversationHistory = availability.sanitizeHistory(conversationHistory);
-    const { expert, useScanContext } = await this.resolveExpertContext(question, conversationHistory, productContext?.scannedBrand, productContext?.scannedName, availability);
+    const resolved = await this.resolveExpertContext(question, conversationHistory, productContext?.scannedBrand, productContext?.scannedName, availability);
+    const { useScanContext } = resolved;
+    const expert = await this.withoutFoodGradeConflict(resolved.expert, useScanContext ? productContext?.molydalName : null, availability);
     const familyExclusion = this.excludedFamilyResponse(question, originalHistory, useScanContext ? productContext : undefined);
     if (familyExclusion) return { sources: [], stream: (async function* () { yield familyExclusion.text; })() };
     if (!useScanContext) productContext = undefined;
