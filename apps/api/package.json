@@ -17,7 +17,9 @@
     "test:eval": "jest --testPathPatterns=rag.eval --testTimeout=90000 --forceExit --verbose",
     "test:eval:real": "jest --testPathPatterns=rag.real-eval --testTimeout=120000 --forceExit --verbose --runInBand",
     "test:prod-feedback": "jest --testPathPatterns=rag.prod-feedback --testTimeout=180000 --forceExit --verbose --runInBand",
-    "rag:sync:pim": "ts-node scripts/sync-pim-rag.ts"
+    "rag:sync:pim": "ts-node scripts/sync-pim-rag.ts",
+    "build:eval": "tsc -p tsconfig.eval.json",
+    "eval:scan-experts": "node dist-eval/scripts/eval-scan-experts.js"
   },
   "jest": {
     "moduleFileExtensions": [

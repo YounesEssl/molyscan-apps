@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./dist-eval",
+    "incremental": false,
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": ["src/**/*", "scripts/eval-scan-experts.ts"],
+  "exclude": ["node_modules", "dist", "dist-eval", "src/**/*.spec.ts", "src/**/__tests__/**"]
+}

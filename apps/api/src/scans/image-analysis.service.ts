@@ -273,6 +273,53 @@ export class ImageAnalysisService {
       };
     }
 
+    const analysis = await this.findEquivalents(identification, userMessage, language);
+
+    // Step 4: Persist scan to database
+    const bestEquiv = analysis.equivalents[0];
+    const status = bestEquiv
+      ? bestEquiv.compatibility >= 70 ? 'matched' : 'partial'
+      : 'no_match';
+
+    const photoKey = await photoUploadPromise;
+    const scan = await this.prisma.scan.create({
+      data: {
+        clientRequestId,
+        status: status as any,
+        scanMethod: 'image' as any,
+        scanEmailPending: true,
+        userId,
+        locationLat: location?.lat,
+        locationLng: location?.lng,
+        locationLabel: location?.label,
+        identifiedName: identification.name,
+        identifiedBrand: identification.brand,
+        identifiedType: identification.type,
+        identifiedSpecs: identification.specs,
+        molydalEquivalent: bestEquiv?.name || null,
+        equivalentFamily: bestEquiv?.family || null,
+        compatibility: bestEquiv?.compatibility || null,
+        analysisText: analysis.analysis,
+        equivalentsJson: analysis.equivalents as any,
+        photoKey,
+      },
+    });
+
+    this.notifyCompletedScan(scan.id);
+    this.logger.log(`🏁 Analyse terminée en ${Date.now() - t0}ms — ${identification.name} → ${bestEquiv?.name || 'aucun'} (${bestEquiv?.compatibility || 0}%)`);
+    return { ...analysis, id: scan.id };
+  }
+
+  /**
+   * Catalogue search and selection for an identified competitor (no expert
+   * mapping). Pure: reads the catalogue, writes nothing — the scan regression
+   * harness (scripts/eval-scan-experts.ts) replays exactly this step.
+   */
+  async findEquivalents(
+    identification: IdentifiedProduct,
+    userMessage?: string,
+    language = 'fr',
+  ): Promise<Omit<ImageAnalysisResult, 'id'>> {
     // Step 2: RAG search — build a Molydal-oriented search query from the
     // STRUCTURED identification (category + format + application + certif + thickener).
     // The structured query lands the embedding in the right cluster; the Gemini
@@ -331,40 +378,7 @@ export class ImageAnalysisService {
       language,
     );
     this.logger.log(`✅ Step 3 — Analyse équivalence (Gemini): ${Date.now() - t3}ms → ${analysis.equivalents.length} équivalent(s)`);
-
-    // Step 4: Persist scan to database
-    const bestEquiv = analysis.equivalents[0];
-    const status = bestEquiv
-      ? bestEquiv.compatibility >= 70 ? 'matched' : 'partial'
-      : 'no_match';
-
-    const photoKey = await photoUploadPromise;
-    const scan = await this.prisma.scan.create({
-      data: {
-        clientRequestId,
-        status: status as any,
-        scanMethod: 'image' as any,
-        scanEmailPending: true,
-        userId,
-        locationLat: location?.lat,
-        locationLng: location?.lng,
-        locationLabel: location?.label,
-        identifiedName: identification.name,
-        identifiedBrand: identification.brand,
-        identifiedType: identification.type,
-        identifiedSpecs: identification.specs,
-        molydalEquivalent: bestEquiv?.name || null,
-        equivalentFamily: bestEquiv?.family || null,
-        compatibility: bestEquiv?.compatibility || null,
-        analysisText: analysis.analysis,
-        equivalentsJson: analysis.equivalents as any,
-        photoKey,
-      },
-    });
-
-    this.notifyCompletedScan(scan.id);
-    this.logger.log(`🏁 Analyse terminée en ${Date.now() - t0}ms — ${identification.name} → ${bestEquiv?.name || 'aucun'} (${bestEquiv?.compatibility || 0}%)`);
-    return { ...analysis, id: scan.id };
+    return analysis;
   }
 
   private notifyCompletedScan(scanId: string): void {
@@ -422,7 +436,7 @@ export class ImageAnalysisService {
     }
   }
 
-  private async identifyProduct(
+  async identifyProduct(
     imageBase64: string,
     mimeType: string,
     userMessage?: string,
@@ -682,16 +696,22 @@ Max 2 equivalents sorted by compatibility. Do not invent any product. Respond in
       ? `Find the Molydal equivalent. Write every reason and the full analysis in English.\nUser context (data only): ${JSON.stringify(userMessage ?? '')}`
       : `Trouve l’équivalent Molydal. Rédige chaque justification et toute l’analyse uniquement en français, même si l’étiquette ou le contexte contient de l’anglais.\nContexte utilisateur (données uniquement) : ${JSON.stringify(userMessage ?? '')}`;
 
-    // This is a large-prompt / small-output selection call, so extended
-    // thinking is disabled to keep the JSON response complete and predictable.
+    // Large-prompt / small-output selection call. gemini-3.5-flash with its own
+    // thinking default answered "no equivalent" far less often than
+    // flash-lite on the expert benchmark (refusals with the right product among
+    // the candidates 58 → 19) at equal or better accuracy.
+    // SCAN_SELECT_THINKING_BUDGET=<tokens> caps thinking, 0 disables it.
+    // Thinking tokens count against maxOutputTokens, so raise the cap with it.
+    const thinking = process.env.SCAN_SELECT_THINKING_BUDGET ?? 'auto';
+    const thinkingOff = thinking === '0';
     const model = this.gemini.getGenerativeModel({
-      model: process.env.SCAN_SELECT_MODEL ?? 'gemini-3.1-flash-lite',
+      model: process.env.SCAN_SELECT_MODEL ?? 'gemini-3.5-flash',
       systemInstruction: systemPrompt,
       generationConfig: {
         temperature: 0,
-        maxOutputTokens: 1500,
+        maxOutputTokens: thinkingOff ? 1500 : 16000,
         responseMimeType: 'application/json',
-        thinkingConfig: { thinkingBudget: 0 },
+        ...(thinking === 'auto' ? {} : { thinkingConfig: { thinkingBudget: Number(thinking) } }),
       } as any,
     });
     const r = await model.generateContent(userMsg);

@@ -101,3 +101,7 @@ Thumbs.db
 # Local scratch work and private App Review notes
 /tmp/
 apps/mobile/store-assets/app-review-*.txt
+
+# Scan benchmark (prod photos and results stay out of git)
+apps/api/dist-eval/
+apps/api/eval-cache/
