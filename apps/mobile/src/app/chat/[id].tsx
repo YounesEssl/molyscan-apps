@@ -29,16 +29,12 @@ import {
   type ScanContext,
 } from '@/services/chatFree.service';
 import { useFileAttachment } from '@/hooks/useFileAttachment';
-import { useAuthStore } from '@/stores/auth.store';
 import { useAiDataConsent } from '@/providers/AiDataConsentProvider';
 
 export default function ChatDetailScreen(): React.JSX.Element {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { t } = useTranslation();
-  // Les distributeurs ne peuvent pas remonter de conversation pour analyse.
-  const isDistributor =
-    useAuthStore((s) => s.user?.role) === 'distributor';
   const insets = useSafeAreaInsets();
   const listRef = useRef<FlatList<ChatMessageModel>>(null);
   const followLatestRef = useRef(true);
@@ -209,7 +205,7 @@ export default function ChatDetailScreen(): React.JSX.Element {
         <AssistantHeader
           title={title}
           onBack={() => router.back()}
-          onSubmitForAnalysis={isDistributor ? undefined : handleSubmitForAnalysis}
+          onSubmitForAnalysis={handleSubmitForAnalysis}
           submitting={submitting}
           submitted={submitted}
         />

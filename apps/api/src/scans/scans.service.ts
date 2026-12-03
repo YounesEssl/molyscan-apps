@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -155,16 +154,8 @@ export class ScansService {
   async submitEquivalentFeedback(
     scanId: string,
     userId: string,
-    role: string,
     dto: EquivalentFeedbackDto,
   ) {
-    // Les distributeurs ne votent pas sur les équivalences.
-    if (role === 'distributor') {
-      throw new ForbiddenException(
-        'Action réservée aux commerciaux Molydal.',
-      );
-    }
-
     const scan = await this.prisma.scan.findFirst({
       where: { id: scanId, userId },
       select: { id: true, molydalEquivalent: true, equivalentsJson: true },
