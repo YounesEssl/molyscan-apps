@@ -1,5 +1,12 @@
+// No fallback on purpose: an OTA update once shipped a local dev address and
+// cut every user off. A missing URL must fail loudly, never silently.
+const baseURL = process.env.EXPO_PUBLIC_API_URL;
+if (!baseURL) {
+  throw new Error('EXPO_PUBLIC_API_URL is not set: add it to apps/mobile/.env or the EAS environment.');
+}
+
 export const API_CONFIG = {
-  baseURL: process.env.EXPO_PUBLIC_API_URL || 'http://192.0.0.2:3000/api',
+  baseURL,
   timeout: 10000,
 };
 

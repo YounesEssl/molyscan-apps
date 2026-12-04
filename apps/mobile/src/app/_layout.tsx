@@ -12,6 +12,7 @@ import { useOutbox } from '@/hooks/useOutbox';
 import { usePushNotifications } from '@/hooks/usePushNotifications';
 import { useAuthStore } from '@/stores/auth.store';
 import { useSessionRestoration } from '@/hooks/useSessionRestoration';
+import { useApplyPendingUpdate } from '@/hooks/useApplyPendingUpdate';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
@@ -33,6 +34,7 @@ function AuthGuard({ children }: { children: React.ReactNode }): React.JSX.Eleme
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const { status, retry } = useSessionRestoration();
+  useApplyPendingUpdate(status === 'ready' || isAuthenticated);
   const { t } = useTranslation();
 
   useEffect(() => {

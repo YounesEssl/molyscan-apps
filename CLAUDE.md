@@ -35,6 +35,16 @@ npm run build:api                               # Compile NestJS → dist/
 cd apps/mobile && eas build --platform android --profile preview   # APK
 ```
 
+### Mise à jour OTA (production)
+
+```bash
+cd apps/mobile
+npm run update:prod -- --dry-run                    # construit et vérifie, ne publie rien
+npm run update:prod -- "Message de la mise à jour"  # Android puis iOS
+```
+
+Ne pas lancer `eas update` directement : sans `--environment production`, le bundle prend l'URL du `.env` local et coupe tous les utilisateurs (incident du 2026-12-03). Le script vérifie que le bundle appelle `https://api.molyscan.fr/api` avant de publier.
+
 ### Tests RAG (IA)
 
 ```bash
