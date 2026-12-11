@@ -8,6 +8,7 @@ import {
   equivalenceKey,
   normalizeProductText,
 } from '../../common/utils/normalize';
+import { expertCandidates, matchScannedExpert, matchTokens, pickExpert } from '../../common/utils/expert-match';
 import type { AttachmentEntry } from '../attachment.store';
 import { ACTIVE_CATALOGUE_RULE, loadFoodGrade, loadPimAvailability, normalizePimProductName, PimAvailability } from '../../pim/pim-availability';
 import { requestsCompetitorRecommendation, molydalOnlyResponse } from './recommendation-policy';
@@ -177,15 +178,9 @@ export class RagService {
       const molydalEquivalent = availability.resolveActiveName(expert.molydalEquivalent) ?? expert.molydalEquivalent;
       return availability.sanitizeExpertNote({ ...expert, molydalEquivalent });
     };
-    const tokens = (value: string) => normalizeProductText(value)
-      .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const tokens = matchTokens;
     const match = (text: string) => {
-      const q = ` ${tokens(text)} `;
-      const mentions = (value: string) => Boolean(tokens(value)) && q.includes(` ${tokens(value)} `);
-      const candidates = all.filter((entry) =>
-        tokens(entry.competitorName).length >= 4 && mentions(entry.competitorName),
-      );
-      const branded = candidates.filter((entry) => mentions(entry.competitorBrand));
+      const { candidates, branded } = expertCandidates(text, all);
       if (branded.length) return branded;
       const target = this.explicitProductTarget(text);
       if (!target || !this.hasExplicitProductReference(text)) return candidates;
@@ -205,7 +200,8 @@ export class RagService {
     for (const text of userTurns) {
       const matches = match(text);
       if (matches.length) {
-        const expert = matches.length === 1 ? matches[0] : null;
+        // Same rule as the scan: most specific name, duplicates that agree.
+        const expert = pickExpert(matches);
         return {
           expert: availableExpert(expert),
           useScanContext: Boolean(expert && scannedName &&
@@ -218,6 +214,7 @@ export class RagService {
     }
     const expert = scannedName
       ? await this.prisma.expertEquivalence.findUnique({ where: { competitorKey: equivalenceKey(scannedBrand, scannedName) } })
+        ?? matchScannedExpert(scannedBrand ?? '', scannedName, all)
       : null;
     return { expert: availableExpert(expert), useScanContext: true };
   }

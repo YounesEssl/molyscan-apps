@@ -12,6 +12,7 @@ import {
   normalizeProductText as normalize,
   equivalenceKey,
 } from '../common/utils/normalize';
+import { matchScannedExpert } from '../common/utils/expert-match';
 
 // Structured taxonomy aligned with Molydal catalog families. Used to build a
 // targeted RAG search query and (later) to drive metadata filters.
@@ -196,9 +197,12 @@ export class ImageAnalysisService {
       return { id: scan.id, identified: identification, equivalents: [], analysis, sources: [] };
     }
 
+    // The assistant names products in free text; resolve the same decision
+    // when Vision reads another spelling or a more specific reference than
+    // the curated key ("CONDAT MILLENIUM 505/1" under "Condat Millenium").
     let expertEquiv = await this.prisma.expertEquivalence.findUnique({
       where: { competitorKey: equivalenceKey(identification.brand, identification.name) },
-    });
+    }) ?? matchScannedExpert(identification.brand, identification.name, await this.prisma.expertEquivalence.findMany());
     const availability = expertEquiv && !expertEquiv.noEquivalent ? await loadPimAvailability(this.prisma) : null;
     // Expert mappings are keyed on brand+name, and one name can cover both a
     // standard and a food-grade variant (Jelt HUILE SILICONE). H1 is

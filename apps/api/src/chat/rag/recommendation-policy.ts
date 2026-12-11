@@ -19,6 +19,11 @@ export function requestsCompetitorRecommendation(question: string): boolean {
   // is Molydal; the competitor after "pour remplacer" is the source product.
   const target = text.split(/\b(?:pour remplacer|en remplacement de|to replace|replacement for)\b/)[0];
   if (/\b(?:(?:equivalent|alternative|reference|produit|grease|oil|product|replacement)s?\s+molydal|molydal\s+(?:equivalent|alternative|product|replacement))\b/.test(target)) return false;
+  // "l'équivalent du produit Fuchs EcoCool PHH-AL", "une équivalence à la
+  // graisse Klüber PARALIQ GA 3400": a named competitor product after the
+  // equivalence word is the source. The scan answers these; so must the chat.
+  const namedSource = new RegExp(`\\b(?:equivalen\\w*|alternative|remplac\\w*|replac\\w*|substitut\\w*)\\s+(?:(?:(?:a|au|aux|de|du|des|pour|of|for|to)\\s+|d')(?:(?:la|le|les|the)\\s+|l')?(?:(?:graisse|huile|produit|reference|grease|oil|product)\\s+)?|(?:(?:la|le|les|the)\\s+|l')?(?:graisse|huile|produit|reference|grease|oil|product)\\s+)${brand}\\s+(?!(?:pour|for|to|par|qui|que|svp|please)\\b)[a-z0-9]`);
+  if (namedSource.test(target) && !/\bpar\s+(?:une?|des|la|le)\b/.test(target)) return false;
   return new RegExp(`\\b(?:chez|from|by|de la marque|gamme)\\s+${brand}\\b`).test(target)
     || new RegExp(`\\b(?:reference|produit|graisse|huile|equivalent|alternative|product|grease|oil|replacement)s?\\s+(?:(?:de la marque|de chez|chez|from|by)\\s+)?${brand}\\b`).test(target)
     || (/\b(?:give|find|recommend|suggest)\b/.test(target)

@@ -18,7 +18,7 @@ describe('Scan equivalence integrity', () => {
     jest.clearAllMocks();
     prisma = {
       scan: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn().mockResolvedValue({ id: 'scan' }) },
-      expertEquivalence: { findUnique: jest.fn().mockResolvedValue(null) },
+      expertEquivalence: { findUnique: jest.fn().mockResolvedValue(null), findMany: jest.fn().mockResolvedValue([]) },
       pimProduct: { findMany: jest.fn().mockResolvedValue([]) },
     };
     vector = { dualSearch: jest.fn().mockResolvedValue([]) };
@@ -40,6 +40,15 @@ describe('Scan equivalence integrity', () => {
       data: expect.objectContaining({ scanEmailPending: true }),
     });
     expect(prisma.scan.findMany).not.toHaveBeenCalled();
+    expect(vector.dualSearch).not.toHaveBeenCalled();
+  });
+  test('uses the expert decision of a curated name the label refines, like the assistant', async () => {
+    jest.spyOn(service as any, 'identifyProduct').mockResolvedValue({ ...identified, brand: 'CONDAT', name: 'CONDAT MILLENIUM 505/1' });
+    prisma.expertEquivalence.findMany.mockResolvedValue([
+      { competitorBrand: 'Condat', competitorName: 'Condat Millenium', molydalEquivalent: 'SCA 200', confidence: 100, noEquivalent: false },
+    ]);
+    const result = await service.analyzeImage('AA==', 'image/jpeg', 'user');
+    expect(result.equivalents[0].name).toBe('SCA 200');
     expect(vector.dualSearch).not.toHaveBeenCalled();
   });
   test.each([

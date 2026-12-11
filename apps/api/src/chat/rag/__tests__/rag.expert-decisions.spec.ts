@@ -228,6 +228,24 @@ describe('Expert decisions in assistant conversations', () => {
     expect(mockGetModel.mock.calls[0][0].systemInstruction).toContain('DÉCISION EXPERTE MOLYDAL : AUCUN ÉQUIVALENT');
     expect(mockGenerateContent).toHaveBeenCalled();
   });
+  test.each([
+    ['Alternative product to Molykote D Paste', 'MOLYKOTE D Paste → PW 30 AL'],
+    ["J'ai besoin de connaître l'équivalent du produit Fuchs EcoCool PHH-AL.", 'Fuchs Ecocool PHH-AL → SOLCUT700BS'],
+    ['En remplacement de la ISOFLEX NBU 15 TEMP -40°/130°C.', 'ISOFLEX NBU 15 → LCH 700'],
+    ['Quelle référence proposes-tu en remplacement de la Grace Kluber Plex, B E. M, 41 132.', 'Klüberplex BEM 41-132 → LCH 700'],
+  ])('gives the expert decision the scan gives for the same product: %s', async (question, expected) => {
+    const entry = (competitorBrand: string, competitorName: string, molydalEquivalent: string, noEquivalent = false) =>
+      ({ competitorBrand, competitorName, molydalEquivalent, noEquivalent, note: null });
+    prisma.expertEquivalence.findMany.mockResolvedValue([
+      entry('Molykote', 'MOLYKOTE D Paste', 'PW 30 AL'), entry('Molykote', 'D Paste', '', true),
+      entry('Fuchs', 'Fuchs Ecocool PHH-AL', 'SOLCUT700BS'),
+      entry('Klüber', 'ISOFLEX NBU 15', 'LCH 700'), entry('KLUBER LUBRICATION', 'ISOFLEX NBU 15', 'LCH 700'),
+      entry('Klüber', 'Klüberplex BEM 41-132', 'LCH 700'),
+    ]);
+    const response = await service.generateStreamingResponse(question, []);
+    for await (const _ of response.stream) { /* drain */ }
+    expect(mockGetModel.mock.calls.at(-1)[0].systemInstruction).toContain(expected);
+  });
   test('allows an explicit switch to another curated product despite the original scan veto', async () => {
     const other = { competitorBrand: 'Other', competitorName: 'Another 46', noEquivalent: false, molydalEquivalent: 'VALID PRODUCT', note: null };
     prisma.expertEquivalence.findMany.mockResolvedValue([decision, other]);

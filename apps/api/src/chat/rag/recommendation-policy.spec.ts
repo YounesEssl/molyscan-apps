@@ -8,6 +8,8 @@ describe('Molydal recommendation scope', () => {
     'Give me a Kluber grease to replace our Molydal grease',
     'Une alternative concurrente pour notre graisse ?',
     'Compare AGL 65 AL et Shell puis propose une graisse Shell pour le remplacer',
+    'Je souhaite remplacer la NS100AL par une référence kluber',
+    'Je veux remplacer la graisse AGL 65 AL par une graisse Klüber Isoflex',
   ])('blocks an explicitly competing destination: %s', (question) => {
     expect(requestsCompetitorRecommendation(question)).toBe(true);
   });
@@ -25,6 +27,10 @@ describe('Molydal recommendation scope', () => {
     'Donne-moi un tableau comparatif de la graisse Shell et de la graisse Molydal',
     'Peux-tu me donner un tableau comparatif du produit Bardahl HP Dry et du PERF 80 NF ?',
     'Give me a comparison table of Shell grease and Molydal grease',
+    // Production questions the scan answered with an expert equivalence.
+    "J'ai besoin de connaître l'équivalent du produit Fuchs EcoCool PHH-AL.",
+    'Je cherche une équivalence à la graisse kluber PARALIQ GA 3400',
+    'Alternative to Molykote D Paste',
   ])('preserves source identification and technical questions: %s', (question) => {
     expect(requestsCompetitorRecommendation(question)).toBe(false);
   });
