@@ -39,9 +39,11 @@ cd apps/mobile && eas build --platform android --profile preview   # APK
 
 ```bash
 cd apps/mobile
-npm run update:prod -- --dry-run                    # construit et vérifie, ne publie rien
-npm run update:prod -- "Message de la mise à jour"  # Android puis iOS
+node scripts/publish-update.mjs --dry-run                    # construit et vérifie, ne publie rien
+node scripts/publish-update.mjs "Message de la mise à jour"  # Android puis iOS
 ```
+
+Ne pas ajouter de script dans `apps/mobile/package.json` : la runtime version est une empreinte Expo qui inclut les scripts npm, donc les mises à jour partiraient vers une version qu'aucune app des stores n'a.
 
 Ne pas lancer `eas update` directement : sans `--environment production`, le bundle prend l'URL du `.env` local et coupe tous les utilisateurs (incident du 2026-12-03). Le script vérifie que le bundle appelle `https://api.molyscan.fr/api` avant de publier.
 

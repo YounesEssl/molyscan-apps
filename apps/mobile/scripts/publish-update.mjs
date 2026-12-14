@@ -1,7 +1,12 @@
 #!/usr/bin/env node
 // Publish an OTA update to the production channel, safely:
-//   npm run update:prod -- "Message de la mise à jour"
-//   npm run update:prod -- --dry-run      (build and check only, publish nothing)
+//   node scripts/publish-update.mjs "Message de la mise à jour"
+//   node scripts/publish-update.mjs --dry-run   (build and check only, publish nothing)
+//   --new-runtime   allow a runtime version production never received (after a new store build)
+//
+// Deliberately not an npm script: the runtime version is an Expo fingerprint
+// that includes package.json scripts, so adding one moves every update to a
+// runtime no store build has, and phones silently stop receiving updates.
 //
 // For each platform it bundles with the EAS "production" environment, checks
 // that the JS bundle calls the prod API (and no local address), and only then
@@ -21,12 +26,32 @@ const OUT = 'dist';
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
-const message = args.filter((arg) => arg !== '--dry-run').join(' ').trim();
-if (!message && !dryRun) fail('Usage: npm run update:prod -- "Message de la mise à jour"');
+const newRuntime = args.includes('--new-runtime');
+const message = args.filter((arg) => !['--dry-run', '--new-runtime'].includes(arg)).join(' ').trim();
+if (!message && !dryRun) fail('Usage: node scripts/publish-update.mjs "Message de la mise à jour"');
 
 function fail(text) {
   console.error(`\n✖ ${text}`);
   process.exit(1);
+}
+
+function capture(command, args) {
+  const result = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (result.status !== 0) fail(`Command failed: ${command} ${args.join(' ')}\n${result.stderr}`);
+  return result.stdout;
+}
+
+// A runtime version that production never received means no installed app
+// has it (often a package.json or native change): the update would reach nobody.
+function checkRuntime(platform, knownRuntimes) {
+  const fingerprint = JSON.parse(capture('npx', ['expo-updates', 'fingerprint:generate', '--platform', platform])).hash;
+  if (knownRuntimes.has(fingerprint)) {
+    console.log(`✔ ${platform}: runtime ${fingerprint.slice(0, 8)} matches the installed apps`);
+  } else if (newRuntime) {
+    console.log(`⚠ ${platform}: new runtime ${fingerprint.slice(0, 8)}, published on purpose (--new-runtime)`);
+  } else {
+    fail(`${platform}: runtime ${fingerprint.slice(0, 8)} never received a production update, so no installed app would get this one. Check package.json and native changes, or pass --new-runtime after a new store build. Nothing was published.`);
+  }
 }
 
 function run(command, args) {
@@ -47,8 +72,12 @@ function checkBundle(platform) {
   console.log(`✔ ${platform}: the bundle calls ${PROD_API_URL}`);
 }
 
+const history = JSON.parse(capture('npx', ['eas-cli', 'update:list', '--branch', 'production', '--limit', '50', '--json', '--non-interactive']));
+const knownRuntimes = new Set((history.currentPage ?? []).map((update) => update.runtimeVersion));
+
 for (const platform of PLATFORMS) {
   console.log(`\n=== ${platform} ===`);
+  checkRuntime(platform, knownRuntimes);
   rmSync(OUT, { recursive: true, force: true });
   run('npx', [
     'eas-cli', 'env:exec', 'production', '--non-interactive',

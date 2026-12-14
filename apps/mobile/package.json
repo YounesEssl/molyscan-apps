@@ -7,8 +7,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "jest",
-    "update:prod": "node scripts/publish-update.mjs"
+    "test": "jest"
   },
   "dependencies": {
     "@expo-google-fonts/fraunces": "^0.4.1",
