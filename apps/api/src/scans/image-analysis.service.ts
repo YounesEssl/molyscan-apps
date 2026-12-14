@@ -182,7 +182,21 @@ export class ImageAnalysisService {
     // the admin platform. Keyed on the normalized brand+name (Vision reliably
     // reads those). When present it short-circuits the RAG guess with the
     // expert's confirmed answer — deterministic, no LLM, no retrieval drift.
-    if (isAdhesiveOrSealant(identification)) {
+    // The assistant names products in free text; resolve the same decision
+    // when Vision reads another spelling or a more specific reference than
+    // the curated key ("CONDAT MILLENIUM 505/1" under "Condat Millenium").
+    let expertEquiv = await this.prisma.expertEquivalence.findUnique({
+      where: { competitorKey: equivalenceKey(identification.brand, identification.name) },
+    }) ?? matchScannedExpert(identification.brand, identification.name, await this.prisma.expertEquivalence.findMany());
+
+    // A label that reads as a glue or sealant is out of range whatever the
+    // mappings say. Vision's category alone is a guess: an expert who mapped
+    // this exact product to a Molydal one (Molykote 111 Compound, a silicone
+    // valve compound Vision files as "sealant") overrides it, as in the
+    // assistant, which never sees that category.
+    const labelOutOfRange = isAdhesiveOrSealant({ name: identification.name, type: identification.type });
+    if (labelOutOfRange || (isAdhesiveOrSealant(identification) && !(expertEquiv && !expertEquiv.noEquivalent))) {
+      this.logger.log(`🚫 Hors gamme (${labelOutOfRange ? 'étiquette' : `catégorie ${identification.category}`}): "${identification.name}"`);
       const analysis = outOfRangeMessage(language);
       const photoKey = await photoUploadPromise;
       const scan = await this.prisma.scan.create({ data: {
@@ -197,12 +211,6 @@ export class ImageAnalysisService {
       return { id: scan.id, identified: identification, equivalents: [], analysis, sources: [] };
     }
 
-    // The assistant names products in free text; resolve the same decision
-    // when Vision reads another spelling or a more specific reference than
-    // the curated key ("CONDAT MILLENIUM 505/1" under "Condat Millenium").
-    let expertEquiv = await this.prisma.expertEquivalence.findUnique({
-      where: { competitorKey: equivalenceKey(identification.brand, identification.name) },
-    }) ?? matchScannedExpert(identification.brand, identification.name, await this.prisma.expertEquivalence.findMany());
     const availability = expertEquiv && !expertEquiv.noEquivalent ? await loadPimAvailability(this.prisma) : null;
     // Expert mappings are keyed on brand+name, and one name can cover both a
     // standard and a food-grade variant (Jelt HUILE SILICONE). H1 is

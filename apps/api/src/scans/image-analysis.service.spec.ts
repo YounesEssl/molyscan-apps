@@ -53,16 +53,13 @@ describe('Scan equivalence integrity', () => {
   });
   test.each([
     { type: 'high temperature silicone sealant', category: 'other' },
-    { type: 'paste', category: 'adhesive' },
-    { type: 'paste', category: 'sealant' },
     { type: 'colle epoxy', category: 'other' },
     { type: 'silicone sealant', category: 'grease' },
-  ])('blocks the family before stale positive expert/RAG mappings: %j', async (product) => {
+  ])('blocks a label that reads as a glue or sealant despite a positive expert mapping: %j', async (product) => {
     jest.spyOn(service as any, 'identifyProduct').mockResolvedValue({ ...identified, name: 'BRIK-CEN CS-350', ...product });
     prisma.expertEquivalence.findUnique.mockResolvedValue({ molydalEquivalent: 'AGL 30 AL', confidence: 85, noEquivalent: false });
     const result = await service.analyzeImage('AA==', 'image/jpeg', 'user', undefined, undefined, undefined, 'fr-FR');
     expect(result).toMatchObject({ equivalents: [], sources: [], analysis: 'Produit qui n’existe pas dans la gamme Molydal.' });
-    expect(prisma.expertEquivalence.findUnique).not.toHaveBeenCalled();
     expect(vector.dualSearch).not.toHaveBeenCalled();
     expect(mockGenerateContent).not.toHaveBeenCalled();
     expect(prisma.scan.create).toHaveBeenCalledWith({ data: expect.objectContaining({
@@ -70,6 +67,28 @@ describe('Scan equivalence integrity', () => {
       analysisText: result.analysis, scanEmailPending: true,
     }) });
     expect(scanEmailNotification.notifyCompletedScan).toHaveBeenCalledWith('scan');
+  });
+  test.each([
+    { type: 'paste', category: 'adhesive' },
+    { type: 'paste', category: 'sealant' },
+  ])('blocks a glue or sealant category without a positive expert mapping: %j', async (product) => {
+    jest.spyOn(service as any, 'identifyProduct').mockResolvedValue({ ...identified, name: 'BRIK-CEN CS-350', ...product });
+    prisma.expertEquivalence.findUnique.mockResolvedValue({ molydalEquivalent: '', confidence: 0, noEquivalent: true });
+    const result = await service.analyzeImage('AA==', 'image/jpeg', 'user');
+    expect(result.analysis).toBe('Produit qui n’existe pas dans la gamme Molydal.');
+    prisma.expertEquivalence.findUnique.mockResolvedValue(null);
+    expect((await service.analyzeImage('AA==', 'image/jpeg', 'user')).analysis).toBe('Produit qui n’existe pas dans la gamme Molydal.');
+    expect(vector.dualSearch).not.toHaveBeenCalled();
+    expect(mockGenerateContent).not.toHaveBeenCalled();
+  });
+  test('an expert mapping overrides a sealant category the label does not state (Molykote 111 Compound)', async () => {
+    jest.spyOn(service as any, 'identifyProduct').mockResolvedValue({ ...identified, brand: 'Molykote', name: 'Molykote 111 Compound silicone', type: 'silicone compound', category: 'sealant' });
+    prisma.expertEquivalence.findMany.mockResolvedValue([
+      { competitorBrand: 'Molykote', competitorName: '111 Compound', molydalEquivalent: 'ALSI55', confidence: 100, noEquivalent: false },
+    ]);
+    const result = await service.analyzeImage('AA==', 'image/jpeg', 'user');
+    expect(result.equivalents[0].name).toBe('ALSI55');
+    expect(prisma.scan.create).toHaveBeenCalledWith({ data: expect.objectContaining({ status: 'matched', molydalEquivalent: 'ALSI55' }) });
   });
   test('does not block an ordinary silicone lubricant before expert matching', async () => {
     jest.spyOn(service as any, 'identifyProduct').mockResolvedValue({ ...identified, type: 'silicone lubricant spray', category: 'general_lubricant_spray' });
