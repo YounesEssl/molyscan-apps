@@ -14,11 +14,19 @@ export function isAdhesiveOrSealant(product: {
   // product. Keep these cleaners eligible even if Vision uses a broad category.
   const type = normalizeProductText(product.type);
   if (/\b(?:(?:adhesive|glue|sealant)\s+(?:residue\s+)?(?:remover|cleaner)|(?:remover|cleaner|solvent)\s+for\s+(?:adhesives?|glues?|sealants?)|(?:nettoyant|decapant|dissolvant)\s+(?:(?:pour|de|des|les)\s+)*(?:colles?|mastics?|adhesifs?))\b/.test(type)) return false;
-  if (['adhesive', 'sealant', 'glue'].includes(product.category ?? '')) return true;
   const text = normalizeProductText(`${product.name ?? ''} ${product.type ?? ''}`)
     .replace(/\b(?:anti\s*adhesive|non\s*adhesive|anti\s*adhesif\w*|antiadherent\w*)\b/g, '')
-    .replace(/\badhesive\s+(?=(?:chain\s+)?(?:lubricant|grease|oil|spray)\b)/g, '');
-  return /\b(?:colles?|mastics?|glues?|sealants?|adhesives?|klebstoff\w*|[a-z]*dichtstoff\w*|adhesivos?|sellador(?:es)?|frein\s*filets?|thread\s*lock(?:er|ing)?|gasket\s*maker|sealing\s*compound)\b/.test(text);
+    .replace(/\badhesive\s+(?=(?:chain\s+)?(?:lubricant|grease|oil|spray)\b)/g, '')
+    // French order: "graisse adhésive" is a tacky grease, not a glue.
+    .replace(/\b((?:graisses?|huiles?|lubrifiants?)(?:\s+\w+)?)\s+adhesi\w*/g, '$1');
+  if (/\b(?:colles?|mastics?|glues?|sealants?|adhesives?|klebstoff\w*|[a-z]*dichtstoff\w*|adhesivos?|sellador(?:es)?|frein\s*filets?|thread\s*lock(?:er|ing)?|gasket\s*maker|sealing\s*compound|joint(?:ing)?\s*compound|pates?\s+(?:a|d)\s*joints?)\b/.test(text)) return true;
+  // Vision's category is a guess: it files silicone greases and compounds
+  // (Molykote 111) as "sealant". When the label itself names a lubricant form,
+  // trust the label; Molydal sells silicone greases, never silicone sealants.
+  // A bare "paste" or "compound" stays ambiguous; next to "silicone" it is a
+  // lubricating compound (a silicone sealant would say "sealant").
+  if (/\b(?:greases?|graisses?|\w*fett|lubricants?|lubrifiants?|oils?|huiles?|silicone\s+(?:compounds?|pastes?|pates?)|(?:compounds?|pastes?|pates?)\s+(?:au\s+|de\s+)?silicone)\b/.test(text)) return false;
+  return ['adhesive', 'sealant', 'glue'].includes(product.category ?? '');
 }
 
 export function outOfRangeMessage(language: string = 'fr'): string {
