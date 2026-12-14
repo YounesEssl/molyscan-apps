@@ -1,4 +1,4 @@
-import { deviceDocumentLanguage, selectTechnicalSheet } from './documentLanguage';
+import { deviceDocumentLanguage, selectSafetySheet, selectTechnicalSheet } from './documentLanguage';
 
 const sheets = [
   { id: 'fr', kind: 'technical_sheet', language: 'fr', available: true },
@@ -25,5 +25,16 @@ describe('PIM technical sheet language', () => {
   });
   it('does not select an unavailable or unrelated document', () => {
     expect(selectTechnicalSheet([{ ...sheets[1], available: false }, { ...sheets[0], kind: 'safety_sheet' }], 'es')).toBeUndefined();
+  });
+  it('selects the safety data sheet in the phone language, apart from the technical sheet', () => {
+    const documents = [
+      ...sheets,
+      { id: 'sds-fr', kind: 'safety_sheet', language: 'fr', available: true },
+      { id: 'sds-en', kind: 'safety_sheet', language: 'en', available: true },
+    ];
+    expect(selectSafetySheet(documents, 'fr-FR')?.id).toBe('sds-fr');
+    expect(selectSafetySheet(documents, 'de-DE')?.id).toBe('sds-en');
+    expect(selectTechnicalSheet(documents, 'fr-FR')?.id).toBe('fr');
+    expect(selectSafetySheet(sheets, 'fr-FR')).toBeUndefined();
   });
 });

@@ -342,6 +342,7 @@ const fr = {
   },
   documents: {
     consultTechnicalSheet: 'Consulter la FT',
+    consultSafetySheet: 'Consulter la FDS',
     retryLookup: 'Fiche technique : réessayer',
     loading: 'Téléchargement de la fiche…',
     ready: 'Votre fiche PDF est prête.',

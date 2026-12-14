@@ -21,7 +21,7 @@ import { colors } from '@/design/tokens/colors';
 import { scanService, type ScanLinkedConversation } from '@/services/scan.service';
 import { chatFreeService } from '@/services/chatFree.service';
 import { useAuthStore } from '@/stores/auth.store';
-import { productService, selectTechnicalSheet, type PimDocument } from '@/services/product.service';
+import { productService, selectSafetySheet, selectTechnicalSheet, type PimDocument } from '@/services/product.service';
 import { getDeviceDocumentLanguage } from '@/lib/deviceDocumentLanguage';
 import { TechnicalSheetCTA } from '@/components/product/TechnicalSheetCTA';
 
@@ -104,6 +104,9 @@ export default function ProductDetailScreen(): React.JSX.Element {
 
   const technicalSheet = useMemo(() => {
     return selectTechnicalSheet(documents, getDeviceDocumentLanguage());
+  }, [documents]);
+  const safetySheet = useMemo(() => {
+    return selectSafetySheet(documents, getDeviceDocumentLanguage());
   }, [documents]);
 
   const handleDelete = () => {
@@ -207,6 +210,15 @@ export default function ProductDetailScreen(): React.JSX.Element {
             label={t('documents.consultTechnicalSheet')}
             subtitle={`${productName} · ${technicalSheet.language.toUpperCase()}`}
             onPress={() => router.push(`/document/${technicalSheet.id}`)}
+          />
+        ) : null}
+
+        {safetySheet ? (
+          <TechnicalSheetCTA
+            safety
+            label={t('documents.consultSafetySheet')}
+            subtitle={`${productName} · ${safetySheet.language.toUpperCase()}`}
+            onPress={() => router.push(`/document/${safetySheet.id}`)}
           />
         ) : null}
 

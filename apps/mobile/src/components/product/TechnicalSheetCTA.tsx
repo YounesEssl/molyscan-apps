@@ -1,13 +1,14 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { FileText } from 'lucide-react-native';
+import { FileText, ShieldAlert } from 'lucide-react-native';
 import { Text } from '@/components/ui/Text';
 import { colors } from '@/design/tokens/colors';
 
-export function TechnicalSheetCTA({ label, subtitle, onPress }: { label: string; subtitle: string; onPress: () => void }) {
+export function TechnicalSheetCTA({ label, subtitle, onPress, safety = false }: { label: string; subtitle: string; onPress: () => void; safety?: boolean }) {
+  const Icon = safety ? ShieldAlert : FileText;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.pressed]} accessibilityRole="button">
-      <View style={styles.icon}><FileText size={24} color={colors.red} strokeWidth={2} /></View>
+      <View style={styles.icon}><Icon size={24} color={colors.red} strokeWidth={2} /></View>
       <View style={styles.copy}><Text variant="body">{label}</Text><Text variant="caption" color={colors.ink3}>{subtitle}</Text></View>
       <Text variant="heading" color={colors.red}>›</Text>
     </Pressable>

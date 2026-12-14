@@ -343,6 +343,7 @@ const en: TranslationKeys = {
   },
   documents: {
     consultTechnicalSheet: 'View technical sheet',
+    consultSafetySheet: 'View safety data sheet',
     retryLookup: 'Technical sheet: try again',
     loading: 'Downloading the document…',
     ready: 'Your PDF is ready.',

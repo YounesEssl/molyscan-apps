@@ -2,7 +2,7 @@ import { api } from '@/lib/axios';
 import { ENDPOINTS } from '@/constants/api';
 import { ProductSchema, PimDocumentsResponseSchema, type Product, type PimDocument } from '@/schemas/product.schema';
 import { File, Paths } from 'expo-file-system';
-import { selectTechnicalSheet } from '@/lib/documentLanguage';
+import { selectSafetySheet, selectTechnicalSheet } from '@/lib/documentLanguage';
 
 export const productService = {
   getByBarcode: async (barcode: string): Promise<Product> => {
@@ -32,4 +32,4 @@ export const productService = {
 
 export type { PimDocument };
 
-export { selectTechnicalSheet };
+export { selectSafetySheet, selectTechnicalSheet };
